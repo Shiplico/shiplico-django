@@ -78,3 +78,8 @@ def test_a_message_comes_back_after_a_failure(receiver: Receiver) -> None:
     receiver.fails = False
     assert receive() == 204
     assert "label 6A123" in receiver.calls
+
+
+def test_an_unknown_type_is_still_announced(receiver: Receiver) -> None:
+    assert receive(type="something.new") == 204
+    assert receiver.calls == ["any something.new"]
