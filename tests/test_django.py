@@ -13,9 +13,9 @@ from django.core.cache import cache
 from django.core.checks import run_checks
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
-from shiplico import WebhookEvent
+from shiplico import DeliveryMode, DeliveryPrice, ShiplicoError, WebhookEvent
 
-from shiplico_django import get_client
+from shiplico_django import get_client, get_delivery_modes
 from shiplico_django.signals import label_created, webhook_received
 from tests.settings import SHIPLICO_WEBHOOK_SECRET
 
@@ -91,6 +91,49 @@ def test_an_unknown_type_is_still_announced(receiver: Receiver) -> None:
 def test_a_bad_signature_is_refused(receiver: Receiver) -> None:
     assert receive(secret="whsec_c2VjcmV0") == 401
     assert receiver.calls == []
+
+
+@pytest.fixture
+def api(monkeypatch: pytest.MonkeyPatch) -> list[str | Exception]:
+    """The answers of the API: the name of a mode, or an error."""
+    cache.clear()
+    answers: list[str | Exception] = []
+
+    def answer(_: Any) -> list[DeliveryMode]:
+        match answers.pop(0):
+            case str(name):
+                prices = (DeliveryPrice("DE", 1000, 990),)
+                return [DeliveryMode("1", name, None, "ups", "UPS", "ups_standard", "EUR", None, prices)]
+            case error:
+                raise error
+
+    monkeypatch.setattr(type(get_client().delivery_modes), "list", answer)
+    return answers
+
+
+def test_a_message_refreshes_the_delivery_modes(api: list[str | Exception]) -> None:
+    api += ["Express delivery", "Tracked delivery"]
+    assert get_delivery_modes()[0].price_for(country="DE", weight=800) == 990
+    assert get_delivery_modes()[0].name == "Express delivery"
+
+    assert receive(type="delivery_modes.updated") == 204
+    assert get_delivery_modes()[0].name == "Tracked delivery"
+    assert api == []
+
+
+def test_the_old_modes_stay_when_the_api_fails(
+    api: list[str | Exception], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api += [ShiplicoError("down"), "Express delivery", ShiplicoError("down")]
+    with pytest.raises(ShiplicoError):
+        get_delivery_modes()
+    get_delivery_modes()
+
+    now = time.time()
+    monkeypatch.setattr("shiplico_django._delivery_modes.time.time", lambda: now + 86401)
+    assert get_delivery_modes()[0].name == "Express delivery"
+    assert get_delivery_modes()[0].name == "Express delivery"
+    assert api == []
 
 
 def test_the_client_is_shared_and_follows_the_settings(settings: Any) -> None:

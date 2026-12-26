@@ -10,6 +10,7 @@ label_refused = Signal()
 label_cancelled = Signal()
 return_created = Signal()
 batch_completed = Signal()
+delivery_modes_updated = Signal()
 
 BY_TYPE = {
     "label.created": label_created,
@@ -17,4 +18,5 @@ BY_TYPE = {
     "label.cancelled": label_cancelled,
     "return.created": return_created,
     "batch.completed": batch_completed,
+    "delivery_modes.updated": delivery_modes_updated,
 }
