@@ -3,7 +3,12 @@
 [![CI](https://github.com/Shiplico/shiplico-django/actions/workflows/ci.yml/badge.svg)](https://github.com/Shiplico/shiplico-django/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Shiplico/shiplico-django)](LICENSE)
 
-This application gives the client of the [Shiplico Python SDK](https://github.com/Shiplico/shiplico-sdk-python) to a Django project. It also receives the webhooks of Shiplico and turns them into signals.
+This application gives the client of the [Shiplico Python SDK](https://github.com/Shiplico/shiplico-sdk-python) to a Django project. It covers the two parts of a delivery:
+
+- **At the checkout**: your buyers see the carriers of the shop, with the delay and the price for their address.
+- **After the payment**: Shiplico gets the order, checks the address and makes the label.
+
+The application also receives the webhooks of Shiplico and turns them into signals.
 
 The API cannot create a label: a person confirms each batch in Shiplico.
 
@@ -39,6 +44,37 @@ get_client().orders.send("1001", {"reference": "CMD-1001"})
 ```
 
 The [SDK](https://github.com/Shiplico/shiplico-sdk-python) describes each call.
+
+### Checkout
+
+The merchant chooses the delivery modes, their countries and their prices under **Delivery modes** in Shiplico. Your checkout shows the ones that go to the buyer. The weight is in grams, and the amounts are in cents.
+
+```python
+from shiplico_django import get_delivery_modes
+
+
+def delivery(request):
+    cart = get_cart(request)
+    offers = []
+    for mode in get_delivery_modes():
+        price = mode.price_for(
+            country=cart.country,
+            postal_code=cart.postal_code,
+            weight=cart.weight,
+            goods=cart.amount,
+        )
+        if price is not None:
+            offers.append(
+                {"name": mode.name, "carrier": mode.carrier_name, "delay": mode.description, "price": price}
+            )
+    return JsonResponse({"offers": offers})
+```
+
+`price_for()` gives `None` when the mode does not go to the country, or when the cart is too heavy. The price is 0 when the goods reach the amount of the free delivery. Show only the modes in the currency of the cart. The price does not include the customs duties of the destination country.
+
+The cache of Django keeps a copy for one day, so the checkout does not wait for the API. When the API does not answer, the checkout keeps the old modes. The application reads the modes again when the [webhook](#webhooks) `delivery_modes.updated` arrives.
+
+When the buyer pays, send the `name` of the mode in the field `deliveryMode` of the order: Shiplico then knows the carrier and the service of the label.
 
 ### Pickup points
 
@@ -87,7 +123,7 @@ Save the choice of the buyer, then send its `id` and its `network` in the fields
         ...  # event.data["order"]["id"], event.data["trackingNumber"]
     ```
 
-The signals are `label_created`, `label_refused`, `label_cancelled`, `return_created` and `batch_completed`. `webhook_received` comes for every message, also for the test message `ping`.
+The signals are `label_created`, `label_refused`, `label_cancelled`, `return_created`, `batch_completed` and `delivery_modes_updated`. `webhook_received` comes for every message, also for the test message `ping`.
 
 Shiplico waits 5 seconds for the answer, so put long work in a queue. When a listener fails, the answer is an error and Shiplico sends the message again, for almost six hours. After a success, the cache remembers the message for one day, and a repeat is ignored. Two servers must share this memory.
 
@@ -100,7 +136,7 @@ When `simulated` is `true` in the data, the label is a specimen: do not send its
 | `SHIPLICO_KEY` | Required. The API key of the shop |
 | `SHIPLICO_LOCALE` | The language of the problems of an order: `en` or `fr` |
 | `SHIPLICO_WEBHOOK_SECRET` | The secret of the webhook address |
-| `SHIPLICO_WEBHOOK_CACHE` | The name of the cache that remembers the messages. The default is `default` |
+| `SHIPLICO_WEBHOOK_CACHE` | The name of the cache that keeps the messages and the delivery modes. The default is `default` |
 
 `python manage.py check` names the missing settings.
 
