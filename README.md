@@ -40,6 +40,28 @@ get_client().orders.send("1001", {"reference": "CMD-1001"})
 
 The [SDK](https://github.com/Shiplico/shiplico-sdk-python) describes each call.
 
+### Pickup points
+
+When the buyer chose a service with a pickup point, your page can show the points near their address. The weight is in grams.
+
+```python
+from dataclasses import asdict
+
+from django.http import JsonResponse
+
+
+def pickup_points(request):
+    points = get_client().pickup_points.list(
+        delivery_mode="Pickup point",
+        country="FR",
+        postal_code=request.GET["postalCode"],
+        weight=1600,
+    )
+    return JsonResponse({"points": [asdict(point) for point in points]})
+```
+
+Save the choice of the buyer, then send its `id` and its `network` in the fields `pickupPoint` and `pickupNetwork` of the order. The delivery mode is the one of your shop. A delivery rule in Shiplico must link it to a service with a pickup point.
+
 ## Webhooks
 
 1. Add the route in `urls.py`:
