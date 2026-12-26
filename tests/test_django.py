@@ -69,3 +69,12 @@ def test_a_message_reaches_the_receivers_once(receiver: Receiver) -> None:
 
     receive("msg_2")
     assert len(receiver.calls) == 4
+
+
+def test_a_message_comes_back_after_a_failure(receiver: Receiver) -> None:
+    receiver.fails = True
+    assert receive() == 500
+
+    receiver.fails = False
+    assert receive() == 204
+    assert "label 6A123" in receiver.calls
