@@ -71,3 +71,14 @@ Shiplico waits 5 seconds for the answer, so put long work in a queue. When a lis
 
 When `simulated` is `true` in the data, the label is a specimen: do not send its number to the buyer.
 
+## Settings
+
+| Setting | Content |
+| --- | --- |
+| `SHIPLICO_KEY` | Required. The API key of the shop |
+| `SHIPLICO_LOCALE` | The language of the problems of an order: `en` or `fr` |
+| `SHIPLICO_WEBHOOK_SECRET` | The secret of the webhook address |
+| `SHIPLICO_WEBHOOK_CACHE` | The name of the cache that remembers the messages. The default is `default` |
+
+`python manage.py check` names the missing settings.
+
