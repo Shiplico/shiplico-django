@@ -13,3 +13,20 @@ The API cannot create a label: a person confirms each batch in Shiplico.
 - Python 3.10 or later
 - A Shiplico plan that includes the API: Pro, Business or Scale
 
+## Installation
+
+```bash
+pip install shiplico-django
+```
+
+Create a key under **API keys** in Shiplico. Keep it on your server: it opens the whole shop. Then change the settings:
+
+```python
+INSTALLED_APPS = [
+    # ...
+    "shiplico_django",
+]
+
+SHIPLICO_KEY = os.environ["SHIPLICO_KEY"]
+```
+
