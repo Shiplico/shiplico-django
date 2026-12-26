@@ -10,9 +10,11 @@ from typing import Any
 
 import pytest
 from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 from shiplico import WebhookEvent
 
+from shiplico_django import get_client
 from shiplico_django.signals import label_created, webhook_received
 from tests.settings import SHIPLICO_WEBHOOK_SECRET
 
@@ -88,3 +90,15 @@ def test_an_unknown_type_is_still_announced(receiver: Receiver) -> None:
 def test_a_bad_signature_is_refused(receiver: Receiver) -> None:
     assert receive(secret="whsec_c2VjcmV0") == 401
     assert receiver.calls == []
+
+
+def test_the_client_is_shared_and_follows_the_settings(settings: Any) -> None:
+    client = get_client()
+    assert get_client() is client
+
+    settings.SHIPLICO_LOCALE = "fr"
+    assert get_client() is not client
+
+    settings.SHIPLICO_KEY = ""
+    with pytest.raises(ImproperlyConfigured, match="SHIPLICO_KEY"):
+        get_client()
