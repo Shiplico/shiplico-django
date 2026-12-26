@@ -83,3 +83,8 @@ def test_a_message_comes_back_after_a_failure(receiver: Receiver) -> None:
 def test_an_unknown_type_is_still_announced(receiver: Receiver) -> None:
     assert receive(type="something.new") == 204
     assert receiver.calls == ["any something.new"]
+
+
+def test_a_bad_signature_is_refused(receiver: Receiver) -> None:
+    assert receive(secret="whsec_c2VjcmV0") == 401
+    assert receiver.calls == []
