@@ -30,3 +30,13 @@ INSTALLED_APPS = [
 SHIPLICO_KEY = os.environ["SHIPLICO_KEY"]
 ```
 
+## Calls to the API
+
+```python
+from shiplico_django import get_client
+
+get_client().orders.send("1001", {"reference": "CMD-1001"})
+```
+
+The [SDK](https://github.com/Shiplico/shiplico-sdk-python) describes each call.
+
