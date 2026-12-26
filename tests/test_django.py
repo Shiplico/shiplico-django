@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from django.core.cache import cache
+from django.core.checks import run_checks
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client
 from shiplico import WebhookEvent
@@ -102,3 +103,11 @@ def test_the_client_is_shared_and_follows_the_settings(settings: Any) -> None:
     settings.SHIPLICO_KEY = ""
     with pytest.raises(ImproperlyConfigured, match="SHIPLICO_KEY"):
         get_client()
+
+
+def test_the_checks_name_the_missing_settings(settings: Any) -> None:
+    assert run_checks(tags=["shiplico"]) == []
+
+    settings.SHIPLICO_KEY = ""
+    settings.SHIPLICO_WEBHOOK_SECRET = ""
+    assert [message.id for message in run_checks(tags=["shiplico"])] == ["shiplico.E001", "shiplico.W001"]
