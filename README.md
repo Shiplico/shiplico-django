@@ -40,3 +40,34 @@ get_client().orders.send("1001", {"reference": "CMD-1001"})
 
 The [SDK](https://github.com/Shiplico/shiplico-sdk-python) describes each call.
 
+## Webhooks
+
+1. Add the route in `urls.py`:
+
+    ```python
+    path("shiplico/", include("shiplico_django.urls")),
+    ```
+
+2. In Shiplico, open **Webhooks** and add the address `https://<your application>/shiplico/webhook`. Copy the secret into `SHIPLICO_WEBHOOK_SECRET`. Without the secret, every message is refused. Then add the setting:
+
+    ```python
+    SHIPLICO_WEBHOOK_SECRET = os.environ["SHIPLICO_WEBHOOK_SECRET"]
+    ```
+
+3. Listen to a signal:
+
+    ```python
+    from django.dispatch import receiver
+    from shiplico_django.signals import label_created
+
+    @receiver(label_created)
+    def save_tracking_number(event, **kwargs):
+        ...  # event.data["order"]["id"], event.data["trackingNumber"]
+    ```
+
+The signals are `label_created`, `label_refused`, `label_cancelled`, `return_created` and `batch_completed`. `webhook_received` comes for every message, also for the test message `ping`.
+
+Shiplico waits 5 seconds for the answer, so put long work in a queue. When a listener fails, the answer is an error and Shiplico sends the message again, for almost six hours. After a success, the cache remembers the message for one day, and a repeat is ignored. Two servers must share this memory.
+
+When `simulated` is `true` in the data, the label is a specimen: do not send its number to the buyer.
+
