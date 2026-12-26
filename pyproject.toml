@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "shiplico-django"
+description = "Django application for the Shiplico API and its webhooks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Shiplico" }]
+keywords = ["shiplico", "django", "shipping", "labels", "tracking", "webhook"]
+classifiers = [
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Framework :: Django :: 6.1",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+dependencies = ["django>=5.2", "shiplico>=0.1,<0.2"]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/Shiplico/shiplico-django"
+Changelog = "https://github.com/Shiplico/shiplico-django/releases"
+
+[dependency-groups]
+dev = ["django-stubs>=5.2", "mypy>=1.11", "pytest>=8", "pytest-django>=4.9", "ruff>=0.6"]
+
+[tool.hatch.version]
+path = "src/shiplico_django/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shiplico_django"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+plugins = ["mypy_django_plugin.main"]
+
+[tool.django-stubs]
+django_settings_module = "tests.settings"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+pythonpath = [".", "src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP"]
+
+[tool.ruff.format]
+# The formatter breaks the short examples of the README.
+exclude = ["*.md"]
