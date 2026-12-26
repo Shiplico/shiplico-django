@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import time
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from django.core.cache import cache
+from django.test import Client
+from shiplico import WebhookEvent
+
+from shiplico_django.signals import label_created, webhook_received
+from tests.settings import SHIPLICO_WEBHOOK_SECRET
+
+
+class Receiver:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.fails = False
+
+    def on_any(self, event: WebhookEvent, **_: Any) -> None:
+        self.calls.append(f"any {event.type}")
+
+    def on_label(self, event: WebhookEvent, **_: Any) -> None:
+        if self.fails:
+            raise RuntimeError("The receiver fails.")
+        self.calls.append(f"label {event.data['trackingNumber']}")
+
+
+@pytest.fixture
+def receiver() -> Iterator[Receiver]:
+    cache.clear()
+    receiver = Receiver()
+    webhook_received.connect(receiver.on_any)
+    label_created.connect(receiver.on_label)
+    yield receiver
+    webhook_received.disconnect(receiver.on_any)
+    label_created.disconnect(receiver.on_label)
+
+
+def receive(id: str = "msg_1", type: str = "label.created", secret: str = SHIPLICO_WEBHOOK_SECRET) -> int:
+    data = {"trackingNumber": "6A123"}
+    body = json.dumps({"type": type, "timestamp": "2026-12-25T09:30:00+00:00", "data": data})
+    now = int(time.time())
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    signature = base64.b64encode(hmac.new(key, f"{id}.{now}.{body}".encode(), hashlib.sha256).digest())
+    client = Client(enforce_csrf_checks=True, raise_request_exception=False)
+    response = client.post(
+        "/shiplico/webhook",
+        body,
+        content_type="application/json",
+        headers={
+            "Webhook-Id": id,
+            "Webhook-Timestamp": str(now),
+            "Webhook-Signature": f"v1,{signature.decode()}",
+        },
+    )
+    return response.status_code
+
+
+def test_a_message_reaches_the_receivers_once(receiver: Receiver) -> None:
+    assert receive() == 204
+    assert receive() == 204
+    assert receiver.calls == ["any label.created", "label 6A123"]
+
+    receive("msg_2")
+    assert len(receiver.calls) == 4
