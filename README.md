@@ -7,3 +7,9 @@ This application gives the client of the [Shiplico Python SDK](https://github.co
 
 The API cannot create a label: a person confirms each batch in Shiplico.
 
+## Requirements
+
+- Django 5.2 or later
+- Python 3.10 or later
+- A Shiplico plan that includes the API: Pro, Business or Scale
+
