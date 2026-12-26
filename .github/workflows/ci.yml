@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # A push on stable tests with the published SDK, like an application does.
+  SDK: ${{ github.ref != 'refs/heads/stable' && 'git+https://github.com/Shiplico/shiplico-sdk-python' || 'shiplico' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: '3.10', django: '5.2' }
+          - { python: '3.12', django: '6.0' }
+          - { python: '3.14', django: '6.1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install "$SDK" "django~=${{ matrix.django }}.0" . pytest pytest-django
+      - run: pytest
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install "$SDK" . django-stubs mypy pytest pytest-django ruff
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: PYTHONPATH=. mypy
