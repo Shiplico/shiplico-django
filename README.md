@@ -16,7 +16,7 @@ The API cannot create a label: a person confirms each batch in Shiplico.
 
 - Django 5.2 or later
 - Python 3.10 or later
-- A Shiplico plan that includes the API: Pro, Business or Scale
+- A Shiplico account. Every plan includes the API
 
 ## Installation
 
